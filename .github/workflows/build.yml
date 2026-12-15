@@ -65,7 +65,7 @@ jobs:
           mkdir -p out
           tail -n 400 build.log > out/build-tail.log || true
           grep -nE "^e: |error:|FAILED|What went wrong|Could not" build.log | head -n 200 > out/errors.log || true
-          cp app/build/outputs/apk/debug/app-debug.apk out/tupo-vision.apk || true
+          cp app/build/outputs/apk/debug/app-debug.apk out/faro.apk || true
           echo "${{ github.sha }} ${{ steps.build.outcome }} run=${{ github.run_number }} signing=${{ steps.signing.outputs.kind }}" > out/STATUS
           cd out
           git init -q -b ci
@@ -79,23 +79,23 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: tupo-vision-apk
-          path: out/tupo-vision.apk
+          name: faro-apk
+          path: out/faro.apk
 
       - name: Publish release
         if: success()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          SHA256=$(sha256sum out/tupo-vision.apk | cut -d' ' -f1)
+          SHA256=$(sha256sum out/faro.apk | cut -d' ' -f1)
           {
             echo "Built from commit ${{ github.sha }}."
             echo
             echo "Signed with: ${{ steps.signing.outputs.kind }}"
-            echo "SHA-256 of tupo-vision.apk: $SHA256"
+            echo "SHA-256 of faro.apk: $SHA256"
           } > notes.md
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest out/tupo-vision.apk \
+          gh release create latest out/faro.apk \
             --target "${{ github.sha }}" \
-            --title "Tupo Vision build ${{ github.run_number }}" \
+            --title "Faro build ${{ github.run_number }}" \
             --notes-file notes.md
