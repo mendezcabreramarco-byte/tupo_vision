@@ -4,7 +4,7 @@ Para cualquier sesión de Claude Code que arranque en este repositorio: léelo a
 
 ## Qué es
 
-Tupo Vision: app Android (Kotlin, paquete `com.keonyrus.tupovision`) para una persona con ~80% de pérdida de visión que lleva gafas Meta con cámara. La app conecta el micrófono y el vídeo de las gafas con Gemini Live (`gemini-3.8-live`, WebSocket bidireccional): el usuario habla, el modelo ve lo que él tiene delante y responde en voz. Hay un modo texto alternativo contra ChatGPT (`Engine.kt`, `FALLBACK_MODELS`). El usuario habla español; móvil Samsung S24.
+Faro (antes Tupo Vision): app Android (Kotlin, identificador `com.marcomendez.faro`; el código sigue en el paquete `com.keonyrus.tupovision`) para una persona con ~80% de pérdida de visión que lleva gafas Meta con cámara. La app conecta el micrófono y el vídeo de las gafas con Gemini Live (`gemini-3.8-live`, WebSocket bidireccional): el usuario habla, el modelo ve lo que él tiene delante y responde en voz. Hay un modo texto alternativo contra ChatGPT (`Engine.kt`, `FALLBACK_MODELS`). El usuario habla español; móvil Samsung S24.
 
 ## Cómo se compila y se instala (sin cable)
 
@@ -26,7 +26,7 @@ La app se escribió a ciegas (sin poder ejecutarla) durante dos días. Cada func
 
 ## Fallos observados e hipótesis (sin confirmar, no hay logs)
 
-- **"Suena pero no me responde"**: (a) cuota gratuita de Gemini agotada — el error salía solo en pantalla; (b) Samsung duerme la app en segundo plano y la reinicia sin micrófono — mitigación: Ajustes → Aplicaciones → Tupo Vision → Batería → "Sin restricciones"; (c) la puerta de ruido añadida el 27 nov tapaba la voz floja por Bluetooth.
+- **"Suena pero no me responde"**: (a) cuota gratuita de Gemini agotada — el error salía solo en pantalla; (b) Samsung duerme la app en segundo plano y la reinicia sin micrófono — mitigación: Ajustes → Aplicaciones → Faro → Batería → "Sin restricciones"; (c) la puerta de ruido añadida el 27 nov tapaba la voz floja por Bluetooth.
 - **"¿Dónde estoy?" no busca**: si Gemini rechaza el setup completo, la app reintenta con `fullSetup=false` (sin herramientas: ni ubicación ni rutas ni notas) y antes no lo decía; además Android no da ubicación en segundo plano tal como está declarada la app.
 
 ## Cambios del 28 nov (esta sesión)
@@ -35,11 +35,15 @@ La app se escribió a ciegas (sin poder ejecutarla) durante dos días. Cada func
 - `Engine.fail()` acepta ahora un texto `spoken` y lo dice por TTS local (`speakAloud`, voz es-ES), de modo que cuota agotada, clave rechazada, conexión rechazada y conexión perdida se anuncian en voz aunque Gemini esté caído. `Engine.announce()` es la versión pública (log + voz).
 - Al conectar en modo básico (sin herramientas) la app lo avisa en voz.
 - **Reinicio automático de la conversación**: el síntoma real no era Samsung matando la app sino la sesión de Gemini cortándose y obligando a parar/arrancar a mano. Ahora, tras 6 reconexiones fallidas, la app reinicia la conversación entera una vez (avisando en voz) antes de rendirse; y un toque en la patilla con la sesión muerta (`GeminiLive.isAlive == false`) repara en vez de parar.
-- **Auto-update sin tiendas** (`Updater.kt`): al arrancar, la app consulta la release `latest` del repo, compara el número de build con su `versionCode`, descarga el APK y se instala encima (PackageInstaller, aviso en voz, espera a que no haya conversación). Requiere: (1) permiso "instalar aplicaciones desconocidas" para Tupo Vision, una vez; (2) **firma fija**.
+- **Auto-update sin tiendas** (`Updater.kt`): al arrancar, la app consulta la release `latest` del repo, compara el número de build con su `versionCode`, descarga el APK y se instala encima (PackageInstaller, aviso en voz, espera a que no haya conversación). Requiere: (1) permiso "instalar aplicaciones desconocidas" para Faro, una vez; (2) **firma fija**.
+
+## Nombre e identidad
+
+Fork de [Tupo Vision](https://github.com/KeonyRus/tupo_vision) de KeonyRus (licencia MIT; conservar su LICENSE y el crédito). Desde el 15 dic 2026 se llama **Faro** con identificador propio `com.marcomendez.faro`, para no registrar en Meta la identidad del autor original. Cambiar el identificador la convierte en otra app: hubo que reinstalar y la versión vieja (`com.keonyrus.tupovision`) no se actualiza a esta.
 
 ## Firma
 
-El workflow firma con la clave del secreto `SIGNING_KEYSTORE_B64` (+ `SIGNING_KEYSTORE_PASSWORD`); sin secretos usa una clave desechable distinta por build, que obliga a desinstalar para actualizar y rompe el auto-update. El keystore vive fuera del repo, en el Mac de Marco (`~/Desktop/tupo-vision-firma/`). Nunca subir el `.p12` ni la clave al repositorio. Al pasar de clave desechable a fija hay que desinstalar la app una última vez (se pierden los ajustes guardados, Gemini incluida).
+El workflow firma con la clave del secreto `SIGNING_KEYSTORE_B64` (+ `SIGNING_KEYSTORE_PASSWORD`); sin secretos usa una clave desechable distinta por build, que obliga a desinstalar para actualizar y rompe el auto-update. El keystore vivía fuera del repo, en `~/Desktop/tupo-vision-firma/`; esa carpeta desapareció el 15 dic 2026 y la única copia conocida es el secreto de GitHub, que no se puede volver a descargar. Nunca subir el `.p12` ni la clave al repositorio. Al pasar de clave desechable a fija hay que desinstalar la app una última vez (se pierden los ajustes guardados, Gemini incluida).
 
 ## Pendiente
 
