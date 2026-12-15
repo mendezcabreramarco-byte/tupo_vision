@@ -35,7 +35,7 @@ object ChatGptAuth {
   private const val TOKEN_URL = "https://auth.openai.com/api/accounts/oauth/token"
   private const val RESOURCE = "https://api.openai.com/v1"
   private const val DYNAMIC_CLIENT_ID = "dynamic_agent_client"
-  private const val AGENT_NAME = "Tupo Vision"
+  private const val AGENT_NAME = "Faro"
   private const val PLAN_SCOPE = "chatgpt.tokens.use.direct"
   private const val SCOPE = "openid profile email offline_access resource.invoke $PLAN_SCOPE"
   private const val CALLBACK_PATH = "/auth/callback"
@@ -242,7 +242,7 @@ object ChatGptAuth {
             client.getOutputStream(),
             200,
             "ChatGPT connected",
-            "You can go back to Tupo Vision.",
+            "You can go back to Faro.",
         )
         return Callback(code, clientId)
       }
@@ -254,7 +254,7 @@ object ChatGptAuth {
     val html =
         "<!doctype html><html><head><meta charset=\"utf-8\">" +
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" +
-            "<title>Tupo Vision</title></head>" +
+            "<title>Faro</title></head>" +
             "<body style=\"font-family:sans-serif;text-align:center;padding:22vh 24px 0;" +
             "background:#101114;color:#f2f2f2\"><h2>$title</h2><p>$text</p></body></html>"
     val body = html.toByteArray(Charsets.UTF_8)
