@@ -21,7 +21,7 @@ import org.json.JSONObject
 object Updater {
   private const val RELEASE_URL =
       "https://api.github.com/repos/mendezcabreramarco-byte/tupo_vision/releases/latest"
-  private const val ASSET_NAME = "tupo-vision.apk"
+  private const val ASSET_NAME = "faro.apk"
   // How long to keep waiting for a running conversation to end before giving up on installing.
   private const val WAIT_ROUNDS = 60
   private const val WAIT_MS = 60_000L
@@ -59,7 +59,7 @@ object Updater {
             .execute()
     val body = response.use { if (it.isSuccessful) it.body?.string() else null } ?: return
     val release = JSONObject(body)
-    // The release title is "Tupo Vision build N" and N is also the APK's versionCode.
+    // The release title is "Faro build N" and N is also the APK's versionCode.
     val remote =
         Regex("build (\\d+)").find(release.optString("name"))?.groupValues?.get(1)?.toLongOrNull()
             ?: return
@@ -77,8 +77,8 @@ object Updater {
     if (url.isNullOrEmpty()) return
     if (!app.packageManager.canRequestPackageInstalls()) {
       Engine.announce(
-          "Hay una versión nueva de Tupo Visión, pero falta un permiso. En ajustes, permite a " +
-              "Tupo Visión instalar aplicaciones.",
+          "Hay una versión nueva de Faro, pero falta un permiso. En ajustes, permite a " +
+              "Faro instalar aplicaciones.",
       )
       return
     }
@@ -97,7 +97,7 @@ object Updater {
       Thread.sleep(WAIT_MS)
     }
     if (Engine.state.value.running) return
-    Engine.announce("Hay una versión nueva de Tupo Visión. La instalo ahora.")
+    Engine.announce("Hay una versión nueva de Faro. La instalo ahora.")
     // Let the sentence be heard before the installer stops the process.
     Thread.sleep(4000)
     // A conversation may have started during the sentence; never install under it.
@@ -163,6 +163,6 @@ class UpdatedReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
     if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
     val version = context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
-    Engine.announce("Tupo Visión actualizada a la versión $version.")
+    Engine.announce("Faro actualizada a la versión $version.")
   }
 }
