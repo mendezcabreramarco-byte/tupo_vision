@@ -28,6 +28,9 @@ import com.meta.wearable.dat.core.session.DeviceSessionState
 import com.meta.wearable.dat.core.types.Permission
 import com.meta.wearable.dat.core.types.PermissionStatus
 import com.meta.wearable.dat.core.types.RegistrationState
+import com.meta.wearable.dat.core.voiceinvocations.VoiceInvocationsStream
+import com.meta.wearable.dat.core.voiceinvocations.startVoiceInvocationsStream
+import com.meta.wearable.dat.core.voiceinvocations.types.actions.LaunchApp
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -249,6 +252,57 @@ object Engine {
     scope.launch {
       selector.activeDeviceFlow().collect { device ->
         update { it.copy(hasActiveDevice = device != null) }
+      }
+    }
+    listenForVoiceInvocations()
+  }
+
+  // "Hey Meta, start <app name>" arrives on this stream. Opened as soon as the SDK is up, so an
+  // invocation that cold-launched the app is not missed; it stays open for the app's lifetime.
+  private var voiceInvocations: VoiceInvocationsStream? = null
+
+  private fun listenForVoiceInvocations() {
+    if (voiceInvocations != null) return
+    val stream =
+        try {
+          Wearables.startVoiceInvocationsStream(selector)
+        } catch (e: Exception) {
+          log("Hey Meta unavailable: ${e.message}")
+          return
+        }
+    voiceInvocations = stream
+    scope.launch {
+      stream.invocations.collect { invocation ->
+        if (invocation is LaunchApp) {
+          // Meta AI waits for an answer to every invocation, exactly once.
+          runCatching { invocation.responseHandle.sendSuccess(null) }
+          onVoiceLaunch()
+        }
+      }
+    }
+    scope.launch { stream.errors.collect { error -> log("Hey Meta: ${error.description}") } }
+  }
+
+  /** Meta AI brought the app to the front for "Hey Meta, start …": start talking. */
+  private fun onVoiceLaunch() {
+    if (_state.value.running) {
+      log("Hey Meta: the conversation is already running")
+      MediaWatch.beep(starting = true)
+      return
+    }
+    log("Hey Meta: starting")
+    MediaWatch.beep(starting = true)
+    start(null)
+  }
+
+  /** The model heard a goodbye. Let the farewell finish playing, then stop. */
+  fun endByVoice() {
+    scope.launch {
+      delay(3500)
+      if (_state.value.running) {
+        log("Ended by voice")
+        MediaWatch.beep(starting = false)
+        stop()
       }
     }
   }
