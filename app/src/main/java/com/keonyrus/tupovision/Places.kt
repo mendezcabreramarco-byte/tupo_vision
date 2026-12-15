@@ -351,14 +351,14 @@ object Places {
       "none" ->
           return error(
               "the app has no location permission at all. Tell the user to open Android " +
-                  "settings, Apps, Tupo Vision, Permissions, Location, and allow it while " +
+                  "settings, Apps, Faro, Permissions, Location, and allow it while " +
                   "using the app.",
           )
       "coarse" ->
           return error(
               "Android only gives this app the APPROXIMATE position (kilometres wide), because " +
                   "'precise location' is switched off for it. Tell the user plainly: in Android " +
-                  "settings, Apps, Tupo Vision, Permissions, Location, switch ON 'Use precise " +
+                  "settings, Apps, Faro, Permissions, Location, switch ON 'Use precise " +
                   "location'. Until then you cannot say where they are.",
           )
       else -> Unit
