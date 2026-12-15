@@ -23,10 +23,12 @@ android {
     versionName = "0.1." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
 
     // Meta Wearables Device Access Toolkit. With Developer Mode switched on in the Meta AI app the
-    // SDK skips attestation, so both values stay "0". A published build needs the real values from
-    // the Wearables Developer Center.
-    manifestPlaceholders["mwdat_application_id"] = "0"
-    manifestPlaceholders["mwdat_client_token"] = "0"
+    // SDK skips attestation and "0" works. "Hey Meta, start …" needs the app registered in the
+    // Wearables Developer Center: its values come from the repository's Actions secrets.
+    manifestPlaceholders["mwdat_application_id"] =
+        System.getenv("MWDAT_APPLICATION_ID")?.takeIf { it.isNotBlank() } ?: "0"
+    manifestPlaceholders["mwdat_client_token"] =
+        System.getenv("MWDAT_CLIENT_TOKEN")?.takeIf { it.isNotBlank() } ?: "0"
   }
 
   signingConfigs {
