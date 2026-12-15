@@ -59,6 +59,18 @@ object Tools {
       )
       all.put(
           JSONObject()
+              .put("name", "end_conversation")
+              .put(
+                  "description",
+                  "Ends the conversation and stops listening. Call it only when the user " +
+                      "clearly says goodbye or asks you to stop listening, such as adiós, " +
+                      "hasta luego, deja de escuchar or apágate. Say a short goodbye first. " +
+                      "Never call it for stop alone while guide mode is on: that means " +
+                      "guide_mode_off.",
+              ),
+      )
+      all.put(
+          JSONObject()
               .put("name", "cancel_destination")
               .put("description", "Stops watching the trip, for example when the user got off."),
       )
@@ -100,6 +112,10 @@ object Tools {
           JSONObject()
               .put("result", "guide mode is off")
               .put("note", "Say it is off and that you will only speak when asked.")
+        }
+        "end_conversation" -> {
+          Engine.endByVoice()
+          JSONObject().put("result", "the conversation ends in a moment")
         }
         "open_directions" ->
             openDirections(context, args.optString("place"), args.optString("mode"))
