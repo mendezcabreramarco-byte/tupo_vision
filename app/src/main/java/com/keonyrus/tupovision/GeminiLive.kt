@@ -80,6 +80,12 @@ class GeminiLive(
     private const val VOICE_RATE = 24000
     // 40 ms of 16-bit mono audio per message.
     private const val MIC_CHUNK_BYTES = MIC_RATE / 25 * 2
+    // While the model is talking, only a voice this loud (16-bit RMS) for this long may cut it
+    // off: the wearer's mouth is next to the glasses' microphone, people around are not.
+    private const val BARGE_IN_LEVEL = 1500.0
+    private const val BARGE_IN_HOLD_MS = 240L
+    // The chunks heard while deciding are sent once the gate opens, so the first word survives.
+    private const val BARGE_IN_LOOKBACK = 8
     // The API takes at most one video frame per second.
     private const val FRAME_INTERVAL_MS = 1000L
     private const val PREVIEW_EVERY = 5
@@ -141,6 +147,19 @@ class GeminiLive(
     voiceQueue.clear()
     runCatching { track?.pause() }
     threads.forEach { it.interrupt() }
+  }
+
+  /** Loudness of one chunk of 16-bit little-endian audio, as root mean square. */
+  private fun loudness(data: ByteArray, length: Int): Double {
+    var sum = 0.0
+    var i = 0
+    while (i + 1 < length) {
+      val sample = ((data[i + 1].toInt() shl 8) or (data[i].toInt() and 0xFF)).toShort().toInt()
+      sum += sample.toDouble() * sample.toDouble()
+      i += 2
+    }
+    val count = length / 2
+    return if (count == 0) 0.0 else Math.sqrt(sum / count)
   }
 
   private fun thread(name: String, body: () -> Unit): Thread =
@@ -360,15 +379,50 @@ class GeminiLive(
       val chunk = ByteArray(MIC_CHUNK_BYTES)
       val silence = ByteArray(MIC_CHUNK_BYTES)
       val head = "{\"realtimeInput\":{\"audio\":{\"mimeType\":\"audio/pcm;rate=$MIC_RATE\",\"data\":\""
+      val recent = ArrayDeque<ByteArray>()
+      var loudSince = 0L
+      var interrupting = false
+      fun send(data: ByteArray, length: Int) {
+        val payload = Base64.encodeToString(data, 0, length, Base64.NO_WRAP)
+        socket?.send("$head$payload\"}}}")
+      }
       while (!stopped) {
         val read = record.read(chunk, 0, chunk.size)
         if (read < 0) break
         if (read == 0 || !ready) continue
-        // The model's own voice-activity detection decides what counts as speech; a local gate
-        // was muting weak Bluetooth voice from the glasses.
-        val muted = !bargeIn && speaking
-        val payload = Base64.encodeToString(if (muted) silence else chunk, 0, read, Base64.NO_WRAP)
-        socket?.send("$head$payload\"}}}")
+        if (!speaking) {
+          // The model is quiet: everything goes up, so a soft voice over Bluetooth is heard.
+          recent.clear()
+          loudSince = 0L
+          interrupting = false
+          send(chunk, read)
+          continue
+        }
+        if (!bargeIn) {
+          send(silence, read)
+          continue
+        }
+        if (interrupting) {
+          send(chunk, read)
+          continue
+        }
+        // The model is talking. Voices around the user must not cut it off: hold the audio back
+        // until a loud voice has lasted a moment, then send it together with what came before.
+        recent.addLast(chunk.copyOf(read))
+        while (recent.size > BARGE_IN_LOOKBACK) recent.removeFirst()
+        val now = System.currentTimeMillis()
+        if (loudness(chunk, read) >= BARGE_IN_LEVEL) {
+          if (loudSince == 0L) loudSince = now
+        } else {
+          loudSince = 0L
+        }
+        if (loudSince != 0L && now - loudSince >= BARGE_IN_HOLD_MS) {
+          interrupting = true
+          recent.forEach { send(it, it.size) }
+          recent.clear()
+        } else {
+          send(silence, read)
+        }
       }
     } finally {
       runCatching { record.stop() }
