@@ -58,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.meta.wearable.dat.core.Wearables
 import com.meta.wearable.dat.core.types.Permission
 import com.meta.wearable.dat.core.types.PermissionStatus
+import com.meta.wearable.dat.core.voiceinvocations.isVoiceInvocationsIntent
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -98,6 +99,7 @@ class MainActivity : ComponentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    noteVoiceInvocation(intent)
     enableEdgeToEdge()
     setContent {
       val state by Engine.state.collectAsStateWithLifecycle()
@@ -136,6 +138,23 @@ class MainActivity : ComponentActivity() {
   override fun onResume() {
     super.onResume()
     Engine.refreshEnvironment()
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    noteVoiceInvocation(intent)
+  }
+
+  /**
+   * Meta AI opened or brought the app forward for "Hey Meta, start …". The invocation itself
+   * arrives on the SDK's stream; this only makes sure that stream is open.
+   */
+  private fun noteVoiceInvocation(intent: Intent?) {
+    if (intent != null && isVoiceInvocationsIntent(intent)) {
+      Engine.log("Hey Meta opened the app")
+      Engine.refreshEnvironment()
+    }
   }
 
   private fun requestAndroidPermissions() {
