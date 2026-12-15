@@ -1,4 +1,6 @@
-# Tupo Vision
+# Faro
+
+> **Faro is a fork of [Tupo Vision](https://github.com/KeonyRus/tupo_vision) by KeonyRus**, released under the MIT License (see [LICENSE](LICENSE)). All credit for the original app goes to its author. This fork is adapted for one person with low vision who speaks Spanish: errors spoken aloud, automatic updates, start with "Hey Meta, start Faro", and voices around the user no longer cut the assistant off. It is not affiliated with KeonyRus, Meta, OpenAI or Google.
 
 **Your own AI assistant in Ray-Ban Meta glasses.** An open-source Android app that lets the
 glasses talk to ChatGPT or Gemini instead of Meta AI, and lets the model see through the glasses
@@ -32,13 +34,13 @@ here. Not affiliated with Meta, OpenAI or Google.
 
 ## Install
 
-1. **Download** `tupo-vision.apk` from the [latest release](../../releases/latest) on your phone
+1. **Download** `faro.apk` from the [latest release](../../releases/latest) on your phone
    and open it. Android will ask to allow installing from your browser: allow it.
 2. **Turn on Developer Mode in Meta AI.** Put the glasses on so they are connected, then in the
    Meta AI app open **Settings → App info**, tap **App version** five times, switch
    **Developer Mode** on and tap **Enable**. On the same screen, tap **Install** next to
    **Device Access Toolkit** if it is not installed.
-3. **Open Tupo Vision** and tap **Grant permissions**.
+3. **Open Faro** and tap **Grant permissions**.
 4. Tap **Link glasses through Meta AI** and confirm in Meta AI.
 5. **Pick an assistant:**
    - *ChatGPT plan:* tap **Continue with ChatGPT**, sign in, and allow the app to use your plan.
@@ -53,13 +55,13 @@ That is all. Next time, only step 6.
 - **Pause and resume:** one tap on the temple of the glasses.
 - **Stop:** the Stop button in the app.
 - **Standby (experimental):** start and stop from the glasses. In Meta AI, assign **Tap and hold**
-  to **Music** (Spotify is the default here). Switch on **Standby** in Tupo Vision and grant
+  to **Music** (Spotify is the default here). Switch on **Standby** in Faro and grant
   notification access. A tap and hold then makes the glasses start the music app; if the phone is
-  locked or its screen is off, Tupo Vision pauses the music and toggles the conversation. Music
+  locked or its screen is off, Faro pauses the music and toggles the conversation. Music
   you start with the phone in your hand is left alone, and so is music that plays through a car
   or other headphones: switch Standby on with the glasses on, and it follows that audio device
   only. Android gives an app the name of the
-  playing music app only with notification access; Tupo Vision reads no notifications.
+  playing music app only with notification access; Faro reads no notifications.
 - **ChatGPT mode** listens for a phrase, sends it with one camera frame, and reads the answer
   aloud. Set your **Speech language** in Settings (for example `en-US` or `ru-RU`). An optional
   wake word makes it ignore everything that does not contain that word.
@@ -91,7 +93,7 @@ speech on the phone. The real ChatGPT voice mode is not available to other apps 
   the last frame. The log says when no video arrives.
 - **Answers are quiet.** With the glasses microphone on, the volume follows the phone's call
   volume.
-- **Taps on the glasses no longer control music.** Seen on Ray-Ban Meta Gen 1: while Tupo Vision
+- **Taps on the glasses no longer control music.** Seen on Ray-Ban Meta Gen 1: while Faro
   is open, play/pause and skip taps on the temple do nothing. Close the app (swipe it away from
   recent apps) and they work again.
 - **Anything else:** scroll down and tap **Copy log**; the log usually says what went wrong. You
@@ -117,7 +119,7 @@ project key carry this certificate fingerprint:
 EF:D9:96:B9:3B:08:81:72:AE:8F:F5:14:37:F9:60:FF:DA:E5:51:97:B2:B9:78:47:2C:25:DA:BA:F3:0E:42:AE
 ```
 
-Check it with `apksigner verify --print-certs tupo-vision.apk`. Install the app only from this
+Check it with `apksigner verify --print-certs faro.apk`. Install the app only from this
 repository's releases.
 
 ## How it works
@@ -176,7 +178,7 @@ Wearables Developer Terms.
 
 ---
 
-**По-русски.** Tupo Vision ставит в очки Ray-Ban Meta своего ассистента: GPT по подписке ChatGPT
+**По-русски.** Faro ставит в очки Ray-Ban Meta своего ассистента: GPT по подписке ChatGPT
 без API-ключа или живой голос Gemini Live. Установка: скачай APK из релиза, включи Developer Mode
 в Meta AI (Settings → App info, пять тапов по App version), выдай разрешения, привяжи очки,
 выбери ассистента и нажми Start conversation.
