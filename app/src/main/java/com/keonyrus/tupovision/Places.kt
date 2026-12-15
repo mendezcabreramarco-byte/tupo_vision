@@ -80,6 +80,16 @@ object Places {
                     "address" to "Address with the city",
                 )
             )
+            .put(
+                fn(
+                    "save_home",
+                    "Saves one of the user's homes, when they say this is their home or give " +
+                        "their home address. Then read back the address it returns so they can " +
+                        "confirm it is right. Saving a home with an existing name replaces it.",
+                    "name" to "Short name, for example Casa or Casa de verano",
+                    "address" to "Home address with the city",
+                )
+            )
             .put(fn("list_places", "Lists the saved places."))
             .put(
                 fn(
@@ -111,27 +121,9 @@ object Places {
 
   private fun load(context: Context): MutableList<Spot> {
     val raw = prefs(context).getString(KEY, null)
-    if (raw == null) {
-      val seed =
-          mutableListOf(
-              Spot(
-                  "Casa en Países Bajos",
-                  "De Veste 17, Lelystad, Países Bajos",
-                  52.51769,
-                  5.4767485,
-                  true,
-              ),
-              Spot(
-                  "Casa en Las Palmas",
-                  "Calle María Amador 9, 35016 Las Palmas de Gran Canaria, España",
-                  28.069988,
-                  -15.4194907,
-                  true,
-              ),
-          )
-      save(context, seed)
-      return seed
-    }
+    // Homes are personal data: they live only on the phone, saved by voice with save_home,
+    // never in the source code.
+    if (raw == null) return mutableListOf()
     val out = mutableListOf<Spot>()
     val arr = runCatching { JSONArray(raw) }.getOrDefault(JSONArray())
     for (i in 0 until arr.length()) {
@@ -270,9 +262,9 @@ object Places {
   }
 
   @Suppress("DEPRECATION")
-  private fun geocode(context: Context, query: String): Spot? {
+  private fun geocode(context: Context, query: String, nearby: Boolean = true): Spot? {
     if (!Geocoder.isPresent()) return null
-    val here = here(context)
+    val here = if (nearby) here(context) else null
     val geocoder = Geocoder(context.applicationContext, Locale.getDefault())
     val matches =
         runCatching {
@@ -446,6 +438,8 @@ object Places {
         "walk_to" -> walkTo(context, args.optString("place"))
         "transit_to" -> transitTo(context, args.optString("place"))
         "save_place" -> savePlace(context, args.optString("name"), args.optString("address"))
+        "save_home" ->
+            savePlace(context, args.optString("name"), args.optString("address"), home = true)
         "where_am_i" -> whereAmI(context)
         "nearby_stops" -> {
           val spot = here(context)
@@ -461,7 +455,12 @@ object Places {
       }
 
   private fun goHome(context: Context): JSONObject {
-    val home = nearestHome(context) ?: return error("no home is saved")
+    val home =
+        nearestHome(context)
+            ?: return error(
+                "no home is saved yet. Ask the user for their home address with the city, then " +
+                    "call save_home with it and read back the address it returns.",
+            )
     val here = here(context)
     val result = JSONObject().put("home", home.name).put("address", home.address)
     if (here == null) {
@@ -522,13 +521,22 @@ object Places {
         )
   }
 
-  private fun savePlace(context: Context, name: String, address: String): JSONObject {
+  private fun savePlace(
+      context: Context,
+      name: String,
+      address: String,
+      home: Boolean = false,
+  ): JSONObject {
     if (name.isBlank() || address.isBlank()) return error("a name and an address are needed")
-    val spot = geocode(context, address) ?: return error("could not find that address")
+    // A home may be on another island, so it is looked up anywhere, not only near the user.
+    val spot = geocode(context, address, nearby = !home) ?: return error("could not find that address")
     val list = load(context)
-    list.removeAll { it.name.equals(name, ignoreCase = true) && !it.home }
-    list.add(Spot(name, spot.address, spot.lat, spot.lon, false))
+    list.removeAll { it.name.equals(name, ignoreCase = true) && it.home == home }
+    list.add(Spot(name, spot.address, spot.lat, spot.lon, home))
     save(context, list)
-    return JSONObject().put("result", "saved").put("name", name).put("address", spot.address)
+    return JSONObject()
+        .put("result", if (home) "home saved" else "saved")
+        .put("name", name)
+        .put("address", spot.address)
   }
 }
