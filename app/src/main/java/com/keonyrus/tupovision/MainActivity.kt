@@ -181,7 +181,7 @@ class MainActivity : ComponentActivity() {
 
   private fun copyLog() {
     val clipboard = getSystemService(ClipboardManager::class.java)
-    clipboard.setPrimaryClip(ClipData.newPlainText("Tupo Vision log", Engine.logText()))
+    clipboard.setPrimaryClip(ClipData.newPlainText("Faro log", Engine.logText()))
   }
 }
 
@@ -205,7 +205,7 @@ private fun Screen(
               .padding(16.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    Text("Tupo Vision", style = MaterialTheme.typography.headlineSmall)
+    Text("Faro", style = MaterialTheme.typography.headlineSmall)
 
     val error = state.error
     if (error != null) {
@@ -434,9 +434,9 @@ private fun SettingsSection(state: UiState, onNotificationAccess: () -> Unit) {
     if (!state.mediaAccess) {
       OutlinedButton(onClick = onNotificationAccess) { Text("Dar acceso a notificaciones") }
       Text(
-          "Android solo deja ver qué app de música está sonando con este acceso. Tupo " +
-              "Vision no lee ninguna notificación. Si el interruptor aparece en gris, abre " +
-              "Ajustes de Android → Apps → Tupo Vision → ⋮ → Permitir ajustes restringidos.",
+          "Android solo deja ver qué app de música está sonando con este acceso. Faro " +
+              "no lee ninguna notificación. Si el interruptor aparece en gris, abre " +
+              "Ajustes de Android → Apps → Faro → ⋮ → Permitir ajustes restringidos.",
           style = MaterialTheme.typography.bodySmall,
       )
     }
