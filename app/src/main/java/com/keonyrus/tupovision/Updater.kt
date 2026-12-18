@@ -1,5 +1,8 @@
 package com.keonyrus.tupovision
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -13,10 +16,11 @@ import okhttp3.Request
 import org.json.JSONObject
 
 /**
- * Updates the app from the repository's own releases, with no store and no cable: at start it asks
- * GitHub for the latest release, and when that build is newer than the one running, it downloads
- * the APK and installs it over this one. Needs "install unknown apps" granted to this app, and
- * every build signed with the same key. The user hears what happens; they may never see the screen.
+ * Updates the app from the repository's own releases, with no store and no cable: it asks GitHub
+ * for the latest release when the process starts, every few hours while it lives and when the app
+ * is opened, and when that build is newer than the one running, it downloads the APK and installs
+ * it over this one. Needs "install unknown apps" granted to this app, and every build signed with
+ * the same key. The user hears what happens; they may never see the screen.
  */
 object Updater {
   private const val RELEASE_URL =
@@ -25,6 +29,15 @@ object Updater {
   // How long to keep waiting for a running conversation to end before giving up on installing.
   private const val WAIT_ROUNDS = 60
   private const val WAIT_MS = 60_000L
+  // A process that lives for days looks again this often, so an update is never missed.
+  private const val CHECK_EVERY_MS = 6L * 60L * 60L * 1000L
+  // Opening the app also looks, but at most once an hour.
+  private const val MIN_GAP_MS = 60L * 60L * 1000L
+  // A confirmation the user has not given is asked for again only after this long.
+  private const val RETRY_CONFIRM_MS = 24L * 60L * 60L * 1000L
+
+  const val CHANNEL_ID = "updates"
+  const val NOTIFICATION_ID = 1002
 
   private val client: OkHttpClient by lazy {
     OkHttpClient.Builder()
@@ -33,18 +46,66 @@ object Updater {
         .build()
   }
 
-  @Volatile private var checking = false
+  @Volatile private var started = false
+  @Volatile private var busy = false
+  @Volatile private var lastCheckAt = 0L
+  @Volatile private var downloadedBuild = 0L
+  @Volatile private var permissionAnnouncedBuild = 0L
+  @Volatile private var awaitingBuild = 0L
+  @Volatile private var awaitingSince = 0L
 
-  /** Safe to call at every start; it checks at most once per process. */
+  /** Safe to call at every start: the checking loop is started once per process. */
   fun checkInBackground(context: Context) {
-    if (checking) return
-    checking = true
+    if (started) return
+    started = true
     val app = context.applicationContext
-    Thread({ runCatching { check(app) }.onFailure { Engine.log("Updater: ${it.message}") } }, "updater")
+    Thread(
+            {
+              while (true) {
+                runCheck(app)
+                try {
+                  Thread.sleep(CHECK_EVERY_MS)
+                } catch (e: InterruptedException) {
+                  break
+                }
+              }
+            },
+            "updater",
+        )
         .apply {
           isDaemon = true
           start()
         }
+  }
+
+  /** Looks now, because the app was just opened; skipped when it looked less than an hour ago. */
+  fun checkSoon(context: Context) {
+    if (busy || System.currentTimeMillis() - lastCheckAt < MIN_GAP_MS) return
+    val app = context.applicationContext
+    Thread({ runCheck(app) }, "updater-now").apply {
+      isDaemon = true
+      start()
+    }
+  }
+
+  /** The installer refused the update; the next check may try again. */
+  fun markInstallFailed() {
+    awaitingBuild = 0L
+  }
+
+  private fun runCheck(app: Context) {
+    synchronized(this) {
+      if (busy) return
+      busy = true
+    }
+    try {
+      lastCheckAt = System.currentTimeMillis()
+      check(app)
+    } catch (e: Exception) {
+      Engine.log("Updater: ${e.message}")
+    } finally {
+      busy = false
+    }
   }
 
   private fun check(app: Context) {
@@ -68,6 +129,10 @@ object Updater {
       Engine.log("Updater: running build $current, latest is $remote, nothing to do")
       return
     }
+    // The user was already asked to confirm this build: do not pile up sessions and notices.
+    if (remote == awaitingBuild && System.currentTimeMillis() - awaitingSince < RETRY_CONFIRM_MS) {
+      return
+    }
     var url: String? = null
     val assets = release.optJSONArray("assets")
     for (i in 0 until (assets?.length() ?: 0)) {
@@ -76,18 +141,30 @@ object Updater {
     }
     if (url.isNullOrEmpty()) return
     if (!app.packageManager.canRequestPackageInstalls()) {
-      Engine.announce(
-          "Hay una versión nueva de Faro, pero falta un permiso. En ajustes, permite a " +
-              "Faro instalar aplicaciones.",
-      )
+      // Said once per build, not every few hours.
+      if (permissionAnnouncedBuild != remote) {
+        permissionAnnouncedBuild = remote
+        Engine.announce(
+            "Hay una versión nueva de Faro, pero falta un permiso. En ajustes, permite a " +
+                "Faro instalar aplicaciones.",
+        )
+      }
       return
     }
-    Engine.log("Updater: downloading build $remote")
     val apk = File(app.cacheDir, "update.apk")
-    client.newCall(Request.Builder().url(url).build()).execute().use { download ->
-      if (!download.isSuccessful) return
-      val stream = download.body?.byteStream() ?: return
-      apk.outputStream().use { out -> stream.copyTo(out) }
+    if (downloadedBuild != remote || !apk.exists()) {
+      Engine.log("Updater: downloading build $remote")
+      val part = File(app.cacheDir, "update.apk.part")
+      var complete = false
+      client.newCall(Request.Builder().url(url).build()).execute().use { download ->
+        val stream = download.body?.byteStream()
+        if (download.isSuccessful && stream != null) {
+          part.outputStream().use { out -> stream.copyTo(out) }
+          complete = part.renameTo(apk)
+        }
+      }
+      if (!complete) return
+      downloadedBuild = remote
     }
     // Installing kills this process; never do it in the middle of a conversation.
     var rounds = 0
@@ -102,11 +179,15 @@ object Updater {
     Thread.sleep(4000)
     // A conversation may have started during the sentence; never install under it.
     if (Engine.state.value.running) return
+    awaitingBuild = remote
+    awaitingSince = System.currentTimeMillis()
     install(app, apk)
   }
 
   private fun install(app: Context, apk: File) {
     val installer = app.packageManager.packageInstaller
+    // Sessions left over from an unanswered confirmation would only get in the way.
+    installer.mySessions.forEach { info -> runCatching { installer.abandonSession(info.sessionId) } }
     val params =
         PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
           setAppPackageName(app.packageName)
@@ -132,7 +213,11 @@ object Updater {
   }
 }
 
-/** Hears back from the installer; Android may ask for one confirmation the first time. */
+/**
+ * Hears back from the installer. Without silent-update rights, or on the first update after a
+ * manual install, Android asks the user to confirm; from the background it drops the screen
+ * without a word, so the same confirmation is also left in a notification.
+ */
 class UpdateReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
     when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
@@ -144,17 +229,51 @@ class UpdateReceiver : BroadcastReceiver() {
               @Suppress("DEPRECATION") intent.getParcelableExtra(Intent.EXTRA_INTENT)
             }
         if (confirm != null) {
-          Engine.announce("Confirma la instalación en la pantalla del móvil.")
-          context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+          confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+          notifyConfirmation(context, confirm)
+          Engine.announce(
+              "Hay una actualización de Faro lista. Desbloquea el móvil y confírmala en la " +
+                  "notificación.",
+          )
+          runCatching { context.startActivity(confirm) }
         }
       }
       PackageInstaller.STATUS_SUCCESS -> Unit // The process is replaced; nothing to say here.
       else -> {
+        Updater.markInstallFailed()
         val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
         Engine.announce("La actualización no se pudo instalar.")
         Engine.log("Updater: install failed: $message")
       }
     }
+  }
+
+  private fun notifyConfirmation(context: Context, confirm: Intent) {
+    val manager = context.getSystemService(NotificationManager::class.java)
+    manager.createNotificationChannel(
+        NotificationChannel(
+            Updater.CHANNEL_ID,
+            "Actualizaciones",
+            NotificationManager.IMPORTANCE_HIGH,
+        ),
+    )
+    val tap =
+        PendingIntent.getActivity(
+            context,
+            0,
+            confirm,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+    manager.notify(
+        Updater.NOTIFICATION_ID,
+        Notification.Builder(context, Updater.CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat)
+            .setContentTitle("Actualización de Faro lista")
+            .setContentText("Toca para confirmar la instalación")
+            .setContentIntent(tap)
+            .setAutoCancel(true)
+            .build(),
+    )
   }
 }
 
@@ -162,6 +281,7 @@ class UpdateReceiver : BroadcastReceiver() {
 class UpdatedReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
     if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+    context.getSystemService(NotificationManager::class.java).cancel(Updater.NOTIFICATION_ID)
     val version = context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode
     Engine.announce("Faro actualizada a la versión $version.")
   }
