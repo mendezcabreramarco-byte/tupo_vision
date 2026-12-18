@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- The app updates itself from the repository's releases. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Lets later updates install without a confirmation screen, once this app installed itself. -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <!-- The conversation keeps running with the screen off and the phone in a pocket. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
